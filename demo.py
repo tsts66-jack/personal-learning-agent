@@ -1,25 +1,32 @@
+from datetime import datetime
+
 from trace_event import TraceEvent
-from db import init_db, save_event, list_events
+from db import init_db, save_event, save_session, list_events
 
-print("我开始跑了")
+print("个人学习溯源 Agent")
+question = input("请输入你的问题：")
 
-event = TraceEvent(
-    trace_id="t001",
+trace_id = datetime.now().strftime("t%Y%m%d%H%M%S")
+now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+capture_event = TraceEvent(
+    trace_id=trace_id,
     stage="CAPTURE",
-    content="我没懂什么是 RAG"
+    content=question
 )
 
-print("溯源事件已创建：")
-print("编号：", event.trace_id)
-print("阶段：", event.stage)
-print("内容：", event.content)
-print("时间：", event.timestamp)
+retrieve_event = TraceEvent(
+    trace_id=trace_id,
+    stage="RETRIEVE",
+    content="尚未接入知识库，暂未检索到资料"
+)
 
-# 写入 SQLite
 conn = init_db()
-save_event(conn, event)
+save_session(conn, trace_id, question, now)
+save_event(conn, capture_event)
+save_event(conn, retrieve_event)
 
-print("\n数据库里现在有：")
+print("\n本次溯源记录：")
 for row in list_events(conn):
     print(row)
 
