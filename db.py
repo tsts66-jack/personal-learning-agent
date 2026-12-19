@@ -1,6 +1,37 @@
 import sqlite3
 from datetime import datetime
 
+def upsert_knowledge_progress(conn, point_id, timestamp):
+    cursor = conn.cursor()
+
+    # 先查这个知识点有没有进度记录
+    cursor.execute("""
+    SELECT ask_count, first_seen_at
+    FROM knowledge_progress
+    WHERE knowledge_point_id = ?
+    """, (point_id,))
+
+    row = cursor.fetchone()
+
+    if row is None:
+        # 第一次问到：创建记录
+        cursor.execute("""
+        INSERT INTO knowledge_progress
+            (knowledge_point_id, ask_count, first_seen_at,
+             last_seen_at, status)
+        VALUES (?, 1, ?, ?, 'LEARNING')
+        """, (point_id, timestamp, timestamp))
+    else:
+        # 已经问过：次数加 1，只更新最近时间
+        cursor.execute("""
+        UPDATE knowledge_progress
+        SET ask_count = ask_count + 1,
+            last_seen_at = ?
+        WHERE knowledge_point_id = ?
+        """, (timestamp, point_id))
+
+    conn.commit()
+
 
 def init_db():
     conn = sqlite3.connect("learning_agent.db")
@@ -16,7 +47,15 @@ def init_db():
             timestamp TEXT NOT NULL
         )
     """)
-
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS knowledge_progress (
+    knowledge_point_id INTEGER PRIMARY KEY,
+    ask_count INTEGER NOT NULL DEFAULT 1,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'LEARNING'
+)
+""")
     # 会话表
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS sessions (
@@ -149,4 +188,23 @@ def link_question_to_knowledge(conn, trace_id, knowledge_point_id):
 def list_knowledge_points(conn):
     cursor = conn.cursor()
     cursor.execute("SELECT id, name FROM knowledge_points ORDER BY id")
+    return cursor.fetchall()
+
+def list_knowledge_progress(conn):
+    cursor = conn.cursor()
+
+    cursor.execute("""
+    SELECT
+        kp.knowledge_point_id,
+        k.name,
+        kp.ask_count,
+        kp.first_seen_at,
+        kp.last_seen_at,
+        kp.status
+    FROM knowledge_progress kp
+    JOIN knowledge_points k
+        ON kp.knowledge_point_id = k.id
+    ORDER BY kp.last_seen_at DESC
+    """)
+
     return cursor.fetchall()
