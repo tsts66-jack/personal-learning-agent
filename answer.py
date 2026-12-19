@@ -1,5 +1,6 @@
 from config import ANSWER_MODE
 from prompt import build_llm_prompt
+from llm_client import mock_chat
 
 
 def build_local_answer(question, found_items):
@@ -16,14 +17,8 @@ def build_local_answer(question, found_items):
 def build_llm_answer(question, found_items):
     system_prompt, user_prompt = build_llm_prompt(question, found_items)
 
-    # 当前阶段只检查 Prompt，不真正调用模型
-    return (
-        "LLM 模式已启用，但尚未调用接口。\n"
-        "System Prompt：\n"
-        f"{system_prompt}\n\n"
-        "User Prompt：\n"
-        f"{user_prompt}"
-    )
+    # 现在走 Mock，不调用真实接口
+    return mock_chat(system_prompt, user_prompt)
 
 
 def build_answer(question, found_items):
