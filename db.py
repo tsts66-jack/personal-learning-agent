@@ -3,34 +3,31 @@ from datetime import datetime
 
 def upsert_knowledge_progress(conn, point_id, timestamp):
     cursor = conn.cursor()
-
-    # 先查这个知识点有没有进度记录
     cursor.execute("""
-    SELECT ask_count, first_seen_at
-    FROM knowledge_progress
-    WHERE knowledge_point_id = ?
+        SELECT ask_count
+        FROM knowledge_progress
+        WHERE knowledge_point_id = ?
     """, (point_id,))
-
     row = cursor.fetchone()
 
     if row is None:
-        # 第一次问到：创建记录
         cursor.execute("""
-        INSERT INTO knowledge_progress
-            (knowledge_point_id, ask_count, first_seen_at,
-             last_seen_at, status)
-        VALUES (?, 1, ?, ?, 'LEARNING')
+            INSERT INTO knowledge_progress
+                (knowledge_point_id, ask_count, first_seen_at, last_seen_at, status)
+            VALUES (?, 1, ?, ?, 'LEARNING')
         """, (point_id, timestamp, timestamp))
     else:
-        # 已经问过：次数加 1，只更新最近时间
-        cursor.execute("""
-        UPDATE knowledge_progress
-        SET ask_count = ask_count + 1,
-            last_seen_at = ?
-        WHERE knowledge_point_id = ?
-        """, (timestamp, point_id))
+        old_count = row[0]
+        new_count = old_count + 1
+        new_status = "REVIEWING" if new_count >= 3 else "LEARNING"
 
-    conn.commit()
+        cursor.execute("""
+            UPDATE knowledge_progress
+            SET ask_count = ?, last_seen_at = ?, status = ?
+            WHERE knowledge_point_id = ?
+        """, (new_count, timestamp, new_status, point_id))
+
+# 删掉了函数内部的 conn.commit()，交给demo.py外层统一提交
 
 
 def init_db():
