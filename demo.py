@@ -1,125 +1,103 @@
-from datetime import datetime
-import sqlite3
+import sys
+import uuid
 
-from trace_event import TraceEvent
 from db import (
     init_db,
-    save_event,
+    get_conn,
+    now_str,
     save_session,
-    list_events,
+    save_event,
     save_pending_question,
-    list_pending_questions,
-    add_knowledge_point,
+    find_knowledge_by_keyword,
     link_question_to_knowledge,
     upsert_knowledge_progress,
+    list_dashboard,
 )
-from knowledge import search_knowledge
-from answer import build_answer
-from reflect import reflect_on_answer
-from update import plan_knowledge_update
-from knowledge_tagger import tag_question
+from answer import build_hit_answer, build_no_evidence_answer
 
-print("个人学习溯源 Agent")
-question = input("请输入你的问题：")
 
-conn = sqlite3.connect("learning_agent.db")
-init_db()
+def show_dashboard():
+    conn = get_conn()
+    rows = list_dashboard(conn)
+    conn.close()
 
-trace_id = datetime.now().strftime("%Y%m%d%H%M%S")
-now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-# CAPTURE
-capture_event = TraceEvent(
-    trace_id=trace_id,
-    stage="CAPTURE",
-    content=question
-)
+    print("知识点 | 提问次数 | 状态")
+    if not rows:
+        print("暂无学习记录")
+        return
 
-# RETRIEVE
-found = search_knowledge(question)
-# 识别知识点并绑定本次 trace
-matched_point_names = tag_question(question)
-now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    for row in rows:
+        print(f"{row['name']} | {row['ask_count']} | {row['status']}")
 
-for point_name in matched_point_names:
-    point_id = add_knowledge_point(conn, point_name)
-    link_question_to_knowledge(conn, trace_id, point_id)
 
-    # 新增：绑定成功后，更新这个知识点的学习进度
-    upsert_knowledge_progress(conn, point_id, now)
+def run_interactive():
+    init_db()
+    conn = get_conn()
 
-conn.commit()
-
-if found:
-    titles = [item["title"] for item in found]
-    retrieve_content = "命中知识：" + "、".join(titles)
-else:
-    retrieve_content = "没有命中本地知识库"
-
-retrieve_event = TraceEvent(
-    trace_id=trace_id,
-    stage="RETRIEVE",
-    content=retrieve_content
-)
-
-# ANSWER
-answer_text = build_answer(question, found)
-
-answer_event = TraceEvent(
-    trace_id=trace_id,
-    stage="ANSWER",
-    content=answer_text
-)
-
-# REFLECT
-reflect_content = reflect_on_answer(found, answer_text)
-
-reflect_event = TraceEvent(
-    trace_id=trace_id,
-    stage="REFLECT",
-    content=reflect_content
-)
-
-# UPDATE
-update_content = plan_knowledge_update(found)
-
-update_event = TraceEvent(
-    trace_id=trace_id,
-    stage="UPDATE",
-    content=update_content
-)
-
-conn = init_db()
-save_session(conn, trace_id, question, now)
-save_event(conn, capture_event)
-save_event(conn, retrieve_event)
-save_event(conn, answer_event)
-save_event(conn, reflect_event)
-save_event(conn, update_event)
-
-# 只有没命中时，才写入待学习清单
-if not found:
-    save_pending_question(
-        conn=conn,
-        trace_id=trace_id,
-        question=question,
-        reason="本地知识库无匹配内容"
+    trace_id = str(uuid.uuid4())
+    started_at = now_str()
+    session_id = save_session(conn, started_at)
+    save_event(
+        conn,
+        trace_id,
+        "SESSION_START",
+        f"session_id={session_id}",
     )
+    conn.commit()
 
-print("\n最终回答：")
-print(answer_text)
+    question = input("请输入你的问题: ").strip()
+    if not question:
+        print("问题不能为空")
+        conn.close()
+        return
 
-print("\n反思检查：")
-print(reflect_content)
+    save_event(conn, trace_id, "CAPTURE", question)
 
-print("\n更新计划：")
-print(update_content)
+    matched = find_knowledge_by_keyword(conn, question)
 
-print("\n本次溯源记录：")
-for row in list_events(conn):
-    print(row)
+    if not matched:
+        pending_id = save_pending_question(conn, question, "PENDING")
+        save_event(
+            conn,
+            trace_id,
+            "REFLECT",
+            f"no reliable local evidence, pending_questions id={pending_id}",
+        )
+        conn.commit()
 
-print("\n待学习清单：")
-for row in list_pending_questions(conn):
-    print(row)
+        print(build_no_evidence_answer())
+        conn.close()
+        return
 
-conn.close()
+    kp = matched[0]
+    link_question_to_knowledge(conn, question, kp["id"])
+    ask_count, status = upsert_knowledge_progress(conn, kp["id"])
+
+    save_event(
+        conn,
+        trace_id,
+        "ANSWER",
+        f"命中 knowledge_point_id={kp['id']}, count={ask_count}, status={status}",
+    )
+    save_event(
+        conn,
+        trace_id,
+        "UPDATE",
+        "knowledge progress updated",
+    )
+    conn.commit()
+
+    print(build_hit_answer(kp["name"], ask_count, status))
+    conn.close()
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "dashboard":
+        show_dashboard()
+        return
+
+    run_interactive()
+
+
+if __name__ == "__main__":
+    main()
