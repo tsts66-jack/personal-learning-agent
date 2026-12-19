@@ -11,6 +11,7 @@ from db import (
     list_pending_questions,
     add_knowledge_point,
     link_question_to_knowledge,
+    upsert_knowledge_progress,
 )
 from knowledge import search_knowledge
 from answer import build_answer
@@ -35,22 +36,18 @@ capture_event = TraceEvent(
 
 # RETRIEVE
 found = search_knowledge(question)
+# 识别知识点并绑定本次 trace
 matched_point_names = tag_question(question)
+now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 for point_name in matched_point_names:
     point_id = add_knowledge_point(conn, point_name)
     link_question_to_knowledge(conn, trace_id, point_id)
-    
-matched_point_names = tag_question(question)
-for point_name in matched_point_names:
-    point_id = add_knowledge_point(conn, point_name)
-    link_question_to_knowledge(conn, trace_id, point_id)
 
-# 新增：识别知识点并绑定本次 trace
-matched_point_names = tag_question(question)
-for point_name in matched_point_names:
-    point_id = add_knowledge_point(conn, point_name)
-    link_question_to_knowledge(conn, trace_id, point_id)
+    # 新增：绑定成功后，更新这个知识点的学习进度
+    upsert_knowledge_progress(conn, point_id, now)
+
+conn.commit()
 
 if found:
     titles = [item["title"] for item in found]
