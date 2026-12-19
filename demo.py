@@ -1,4 +1,5 @@
 from datetime import datetime
+import sqlite3
 
 from trace_event import TraceEvent
 from db import (
@@ -8,18 +9,23 @@ from db import (
     list_events,
     save_pending_question,
     list_pending_questions,
+    add_knowledge_point,
+    link_question_to_knowledge,
 )
 from knowledge import search_knowledge
 from answer import build_answer
 from reflect import reflect_on_answer
 from update import plan_knowledge_update
+from knowledge_tagger import tag_question
 
 print("个人学习溯源 Agent")
 question = input("请输入你的问题：")
 
-trace_id = datetime.now().strftime("t%Y%m%d%H%M%S")
-now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+conn = sqlite3.connect("learning_agent.db")
+init_db()
 
+trace_id = datetime.now().strftime("%Y%m%d%H%M%S")
+now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 # CAPTURE
 capture_event = TraceEvent(
     trace_id=trace_id,
@@ -29,6 +35,16 @@ capture_event = TraceEvent(
 
 # RETRIEVE
 found = search_knowledge(question)
+matched_point_names = tag_question(question)
+for point_name in matched_point_names:
+    point_id = add_knowledge_point(conn, point_name)
+    link_question_to_knowledge(conn, trace_id, point_id)
+
+# 新增：识别知识点并绑定本次 trace
+matched_point_names = tag_question(question)
+for point_name in matched_point_names:
+    point_id = add_knowledge_point(conn, point_name)
+    link_question_to_knowledge(conn, trace_id, point_id)
 
 if found:
     titles = [item["title"] for item in found]
