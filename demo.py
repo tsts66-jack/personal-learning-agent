@@ -36,6 +36,12 @@ capture_event = TraceEvent(
 # RETRIEVE
 found = search_knowledge(question)
 matched_point_names = tag_question(question)
+
+for point_name in matched_point_names:
+    point_id = add_knowledge_point(conn, point_name)
+    link_question_to_knowledge(conn, trace_id, point_id)
+    
+matched_point_names = tag_question(question)
 for point_name in matched_point_names:
     point_id = add_knowledge_point(conn, point_name)
     link_question_to_knowledge(conn, trace_id, point_id)
