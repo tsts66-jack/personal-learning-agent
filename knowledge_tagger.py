@@ -1,21 +1,13 @@
-# 最小规则版知识点匹配，零依赖
-# 后面做语义匹配时，只替换这个文件内部逻辑
-KNOWLEDGE_RULES = {
-    "RAG": ["rag", "检索增强", "检索增强生成"],
-    "向量数据库": ["向量", "embedding", "嵌入", "向量库"],
-    "MySQL行锁": ["行锁", "mysql", "数据库锁", "悲观锁"],
-}
+from models import MemoryKind
 
 
-# 输入用户问题，返回命中的知识点名称列表
 def tag_question(question):
+    """Rule fallback for four persistent-memory categories."""
     text = question.lower()
-    matched = []
-
-    for point_name, keywords in KNOWLEDGE_RULES.items():
-        for keyword in keywords:
-            if keyword.lower() in text:
-                matched.append(point_name)
-                break
-
-    return matched
+    if any(word in text for word in ("更正", "修正", "纠错", "勘误")):
+        return [MemoryKind.CORRECTION.value]
+    if any(word in text for word in ("拓展", "延伸", "联系到")):
+        return [MemoryKind.EXTENSION.value]
+    if any(word in text for word in ("为什么", "如何", "怎么", "疑问", "问题")) or "?" in text or "？" in text:
+        return [MemoryKind.QUESTION.value]
+    return [MemoryKind.CONCEPT.value]

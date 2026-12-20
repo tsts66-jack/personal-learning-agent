@@ -1,9 +1,6 @@
-def build_hit_answer(name, ask_count, status):
-    return (
-        f"命中本地知识点：{name}\n"
-        f"当前累计提问：{ask_count}，状态：{status}。\n"
-        f"说明：当前是规则模板回答，还没有接入 LLM 和向量检索。"
-    )
+def build_hit_answer(name, ask_count, status, evidence_id=None):
+    citation = f"\n证据记忆：[{evidence_id}]" if evidence_id else ""
+    return f"本地记忆：{name}\n查询次数：{ask_count}，学习状态：{status}。{citation}"
 
 
 def build_no_evidence_answer():

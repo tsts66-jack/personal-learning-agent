@@ -1,13 +1,22 @@
-# 把检索到的知识整理成文本
-def format_retrieved_items(found_items):
+def _value(item, key, default=""):
+    return getattr(item, key, item.get(key, default) if isinstance(item, dict) else default)
+
+
+def format_retrieved_items(found_items, max_chars=16_000):
     if not found_items:
         return "（无）"
 
     lines = []
-    for index, item in enumerate(found_items, start=1):
-        lines.append(
-            f"{index}. 标题：{item['title']}；内容：{item['content']}"
-        )
+    remaining = max_chars
+    for item in found_items:
+        line = (f"[{_value(item, 'id')}] 标题：{_value(item, 'title')}；"
+                f"内容：{_value(item, 'content')}；原文证据：{_value(item, 'source_text')}")
+        if len(line) > remaining:
+            if not lines:
+                lines.append(line[:remaining])
+            break
+        lines.append(line)
+        remaining -= len(line) + 1
     return "\n".join(lines)
 
 
@@ -15,11 +24,9 @@ def format_retrieved_items(found_items):
 def build_llm_prompt(question, found_items):
     reference_text = format_retrieved_items(found_items)
 
-    system_prompt = (
-        "你是个人学习助手。只能依据下面提供的本地检索资料回答问题。"
-        "如果检索资料为空，或者资料不足以回答，必须明确说明没有可靠资料，"
-        "不能使用自己的常识补全，不能编造。回答要简洁，并说明依据来自检索资料。"
-    )
+    system_prompt = ("你是个人学习助手，只能依据给定的本地证据回答。"
+                     "每个事实句都要引用对应记忆 ID，格式为 [ID]。"
+                     "证据不足时明确拒答，不使用外部常识补全。")
 
     user_prompt = (
         f"用户问题：{question}\n\n"
