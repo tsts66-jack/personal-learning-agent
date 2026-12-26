@@ -1,0 +1,38 @@
+[
+  {
+    "query": "RAG 如何生成回答？",
+    "relevant_ids": [1, 7]
+  },
+  {
+    "query": "检索增强生成的工作流程是什么？",
+    "relevant_ids": [1, 7]
+  },
+  {
+    "query": "回答问题前为什么要检索资料？",
+    "relevant_ids": [1, 7]
+  },
+  {
+    "query": "LangGraph 如何编排 Agent？",
+    "relevant_ids": [4, 5]
+  },
+  {
+    "query": "用节点和边组织智能体流程的框架是什么？",
+    "relevant_ids": [4, 5]
+  },
+  {
+    "query": "LangGraph 的流程组织方式",
+    "relevant_ids": [4, 5]
+  },
+  {
+    "query": "Redis 单条命令的原子性",
+    "relevant_ids": [6]
+  },
+  {
+    "query": "缓存系统中单条命令是否会被其他命令打断？",
+    "relevant_ids": [6]
+  },
+  {
+    "query": "Redis 键过期后有什么疑问？",
+    "relevant_ids": [11]
+  }
+]

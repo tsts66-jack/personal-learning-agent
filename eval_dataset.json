@@ -1,0 +1,22 @@
+[
+  {
+    "query": "RAG 如何生成回答？",
+    "relevant_ids": [1, 7]
+  },
+  {
+    "query": "LangGraph 如何编排 Agent？",
+    "relevant_ids": [4, 5]
+  },
+  {
+    "query": "Redis 单条命令的原子性",
+    "relevant_ids": [6]
+  },
+  {
+    "query": "Redis 键过期后会发生什么？",
+    "relevant_ids": [11]
+  },
+  {
+    "query": "alpha739 学习主题",
+    "relevant_ids": [13]
+  }
+]
