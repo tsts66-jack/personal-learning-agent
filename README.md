@@ -79,7 +79,7 @@ flowchart TD
 在 Python 虚拟环境中执行
 
 ```powershell
-python -m pip install langgraph pydantic chromadb redis sentence-transformers openai tiktoken pytest
+python -m pip install -r requirements.txt
 ```
 
 ### 启动 Redis
