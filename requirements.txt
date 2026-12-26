@@ -1,0 +1,8 @@
+langgraph
+pydantic>=2
+openai
+chromadb
+sentence-transformers
+redis
+tiktoken
+pytest
